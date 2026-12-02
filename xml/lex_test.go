@@ -37,6 +37,13 @@ func TestTokens(t *testing.T) {
 		{"<![CDATA[ test ]]>", TTs{CDATAToken}},
 		{"<!DOCTYPE>", TTs{DOCTYPEToken}},
 		{"<!DOCTYPE note SYSTEM \"Note.dtd\">", TTs{DOCTYPEToken}},
+		{"<!DOCTYPE note SYSTEM 'a>b.dtd'><root/>", TTs{DOCTYPEToken, StartTagToken, StartTagCloseVoidToken}},
+		{"<!DOCTYPE note SYSTEM 'a[b.dtd'><root/>", TTs{DOCTYPEToken, StartTagToken, StartTagCloseVoidToken}},
+		{"<!DOCTYPE note SYSTEM 'a\"b.dtd'><root/>", TTs{DOCTYPEToken, StartTagToken, StartTagCloseVoidToken}},
+		{`<!DOCTYPE note [<!ENTITY quote '"'>]><root/>`, TTs{DOCTYPEToken, StartTagToken, StartTagCloseVoidToken}},
+		{`<!DOCTYPE note [<!ENTITY apos "'">]><root/>`, TTs{DOCTYPEToken, StartTagToken, StartTagCloseVoidToken}},
+		{`<!DOCTYPE note [<!-- ] -->]><root/>`, TTs{DOCTYPEToken, StartTagToken, StartTagCloseVoidToken}},
+		{`<!DOCTYPE note [<?pi ] ?>]><root/>`, TTs{DOCTYPEToken, StartTagToken, StartTagCloseVoidToken}},
 		{`<!DOCTYPE note [<!ENTITY nbsp "&#xA0;"><!ENTITY writer "Writer: Donald Duck."><!ENTITY copyright "Copyright:]> W3Schools.">]>`, TTs{DOCTYPEToken}},
 		{"<!foo>", TTs{StartTagToken, StartTagCloseToken}},
 
