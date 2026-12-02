@@ -181,20 +181,56 @@ func (l *Lexer) Next() (TokenType, []byte) {
 // The following functions follow the specifications at http://www.w3.org/html/wg/drafts/html/master/syntax.html
 
 func (l *Lexer) shiftDOCTYPEText() []byte {
-	inString := false
+	var quote byte
 	inBrackets := false
 	for {
 		c := l.r.Peek(0)
-		if c == '"' {
-			inString = !inString
-		} else if (c == '[' || c == ']') && !inString {
-			inBrackets = (c == '[')
-		} else if c == '>' && !inString && !inBrackets {
+		if c == 0 {
+			l.text = l.r.Lexeme()[9:]
+			return l.r.Shift()
+		} else if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+		} else if c == '"' || c == '\'' {
+			quote = c
+		} else if inBrackets && c == '<' {
+			if l.r.Peek(1) == '!' && l.r.Peek(2) == '-' && l.r.Peek(3) == '-' {
+				l.r.Move(4)
+				for {
+					c = l.r.Peek(0)
+					if c == 0 {
+						l.text = l.r.Lexeme()[9:]
+						return l.r.Shift()
+					} else if c == '-' && l.r.Peek(1) == '-' && l.r.Peek(2) == '>' {
+						l.r.Move(3)
+						break
+					}
+					l.r.Move(1)
+				}
+				continue
+			} else if l.r.Peek(1) == '?' {
+				l.r.Move(2)
+				for {
+					c = l.r.Peek(0)
+					if c == 0 {
+						l.text = l.r.Lexeme()[9:]
+						return l.r.Shift()
+					} else if c == '?' && l.r.Peek(1) == '>' {
+						l.r.Move(2)
+						break
+					}
+					l.r.Move(1)
+				}
+				continue
+			}
+		} else if c == '[' {
+			inBrackets = true
+		} else if c == ']' {
+			inBrackets = false
+		} else if c == '>' && !inBrackets {
 			l.text = l.r.Lexeme()[9:]
 			l.r.Move(1)
-			return l.r.Shift()
-		} else if c == 0 {
-			l.text = l.r.Lexeme()[9:]
 			return l.r.Shift()
 		}
 		l.r.Move(1)
