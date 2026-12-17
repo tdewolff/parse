@@ -109,10 +109,10 @@ func TestInputRestore(t *testing.T) {
 	b := []byte{'a', 'b', 'c', 'd'}
 	z := NewInputBytes(b[:2])
 
-	test.T(t, len(z.buf), 3, "must have terminating NULL")
-	test.T(t, z.buf[2], byte(0), "must have terminating NULL")
-	test.Bytes(t, b, []byte{'a', 'b', 0, 'd'}, "terminating NULL overwrites underlying buffer")
+	test.T(t, len(z.buf), 2, "must not append terminating NULL")
+	test.T(t, z.Peek(2), byte(0), "peek past end yields NULL")
+	test.Bytes(t, b, []byte{'a', 'b', 'c', 'd'}, "underlying buffer is untouched")
 
 	z.Restore()
-	test.Bytes(t, b, []byte{'a', 'b', 'c', 'd'}, "terminating NULL has been restored")
+	test.Bytes(t, b, []byte{'a', 'b', 'c', 'd'}, "Restore is a safe no-op")
 }

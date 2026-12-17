@@ -4,8 +4,6 @@ import (
 	"io"
 )
 
-var nullBuffer = []byte{0}
-
 // Input is a buffered reader that allows peeking forward and shifting, taking an io.Reader.
 // It keeps data in-memory until Free, taking a byte length, is called to move beyond the data.
 type Input struct {
@@ -13,12 +11,10 @@ type Input struct {
 	pos   int // index in buf
 	start int // index in buf
 	err   error
-
-	restore func()
 }
 
 // NewInput returns a new Input for a given io.Reader and uses io.ReadAll to read it into a byte slice.
-// If the io.Reader implements Bytes, that is used instead. It will append a NULL at the end of the buffer.
+// If the io.Reader implements Bytes, that is used instead.
 func NewInput(r io.Reader) *Input {
 	var b []byte
 	if r != nil {
@@ -31,7 +27,6 @@ func NewInput(r io.Reader) *Input {
 			b, err = io.ReadAll(r)
 			if err != nil {
 				return &Input{
-					buf: nullBuffer,
 					err: err,
 				}
 			}
@@ -40,47 +35,20 @@ func NewInput(r io.Reader) *Input {
 	return NewInputBytes(b)
 }
 
-// NewInputString returns a new Input for a given string and appends NULL at the end.
+// NewInputString returns a new Input for a given string.
 func NewInputString(s string) *Input {
 	return NewInputBytes([]byte(s))
 }
 
-// NewInputBytes returns a new Input for a given byte slice and appends NULL at the end.
-// To avoid reallocation, make sure the capacity has room for one more byte.
+// NewInputBytes returns a new Input for a given byte slice.
 func NewInputBytes(b []byte) *Input {
-	z := &Input{
+	return &Input{
 		buf: b,
 	}
-
-	n := len(b)
-	if n == 0 {
-		z.buf = nullBuffer
-	} else {
-		// Append NULL to buffer, but try to avoid reallocation
-		if cap(b) > n {
-			// Overwrite next byte but restore when done
-			b = b[:n+1]
-			c := b[n]
-			b[n] = 0
-
-			z.buf = b
-			z.restore = func() {
-				b[n] = c
-			}
-		} else {
-			z.buf = append(b, 0)
-		}
-	}
-	return z
 }
 
-// Restore restores the replaced byte past the end of the buffer by NULL.
-func (z *Input) Restore() {
-	if z.restore != nil {
-		z.restore()
-		z.restore = nil
-	}
-}
+// Restore is a no-op retained for backwards compatibility.
+func (z *Input) Restore() {}
 
 // Err returns the error returned from io.Reader or io.EOF when the end has been reached.
 func (z *Input) Err() error {
@@ -91,16 +59,19 @@ func (z *Input) Err() error {
 func (z *Input) PeekErr(pos int) error {
 	if z.err != nil {
 		return z.err
-	} else if len(z.buf)-1 <= z.pos+pos {
+	} else if len(z.buf) <= z.pos+pos {
 		return io.EOF
 	}
 	return nil
 }
 
 // Peek returns the ith byte relative to the end position.
-// Peek returns 0 when an error has occurred, Err returns the error.
+// Peek returns 0 when an error has occurred or past EOF, Err returns the error.
 func (z *Input) Peek(pos int) byte {
 	pos += z.pos
+	if uint(pos) >= uint(len(z.buf)) { // uint for BCE
+		return 0
+	}
 	return z.buf[pos]
 }
 
@@ -108,7 +79,7 @@ func (z *Input) Peek(pos int) byte {
 func (z *Input) PeekRune(pos int) (rune, int) {
 	// from unicode/utf8
 	c := z.Peek(pos)
-	rem := len(z.buf) - 1 - (z.pos + pos)
+	rem := len(z.buf) - (z.pos + pos)
 	if c < 0xC0 || rem < 2 {
 		return rune(c), 1
 	} else if c < 0xE0 || rem < 3 {
@@ -137,7 +108,7 @@ func (z *Input) MoveRune() {
 	} else if c >= 0xE0 {
 		n = 3
 	}
-	if rem := len(z.buf) - 1 - z.pos; n > rem {
+	if rem := len(z.buf) - z.pos; n > rem {
 		n = rem
 	}
 	z.pos += n
@@ -177,12 +148,12 @@ func (z *Input) Offset() int {
 
 // Bytes returns the underlying buffer.
 func (z *Input) Bytes() []byte {
-	return z.buf[: len(z.buf)-1 : len(z.buf)-1]
+	return z.buf[:len(z.buf):len(z.buf)]
 }
 
 // Len returns the length of the underlying buffer.
 func (z *Input) Len() int {
-	return len(z.buf) - 1
+	return len(z.buf)
 }
 
 // Reset resets position to the underlying buffer.
