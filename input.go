@@ -6,7 +6,7 @@ import (
 
 var nullBuffer = []byte{0}
 
-// Input is a buffered reader that allows peeking forward and shifting, taking an io.Input.
+// Input is a buffered reader that allows peeking forward and shifting, taking an io.Reader.
 // It keeps data in-memory until Free, taking a byte length, is called to move beyond the data.
 type Input struct {
 	buf   []byte
@@ -17,8 +17,8 @@ type Input struct {
 	restore func()
 }
 
-// NewInput returns a new Input for a given io.Input and uses io.ReadAll to read it into a byte slice.
-// If the io.Input implements Bytes, that is used instead. It will append a NULL at the end of the buffer.
+// NewInput returns a new Input for a given io.Reader and uses io.ReadAll to read it into a byte slice.
+// If the io.Reader implements Bytes, that is used instead. It will append a NULL at the end of the buffer.
 func NewInput(r io.Reader) *Input {
 	var b []byte
 	if r != nil {
@@ -82,7 +82,7 @@ func (z *Input) Restore() {
 	}
 }
 
-// Err returns the error returned from io.Input or io.EOF when the end has been reached.
+// Err returns the error returned from io.Reader or io.EOF when the end has been reached.
 func (z *Input) Err() error {
 	return z.PeekErr(0)
 }
@@ -98,7 +98,7 @@ func (z *Input) PeekErr(pos int) error {
 }
 
 // Peek returns the ith byte relative to the end position.
-// Peek returns 0 when an error has occurred, Err returns the erroz.
+// Peek returns 0 when an error has occurred, Err returns the error.
 func (z *Input) Peek(pos int) byte {
 	pos += z.pos
 	return z.buf[pos]
@@ -164,22 +164,22 @@ func (z *Input) Shift() []byte {
 	return b
 }
 
-// Offset returns the character position in the buffez.
+// Offset returns the character position in the buffer.
 func (z *Input) Offset() int {
 	return z.pos
 }
 
-// Bytes returns the underlying buffez.
+// Bytes returns the underlying buffer.
 func (z *Input) Bytes() []byte {
 	return z.buf[: len(z.buf)-1 : len(z.buf)-1]
 }
 
-// Len returns the length of the underlying buffez.
+// Len returns the length of the underlying buffer.
 func (z *Input) Len() int {
 	return len(z.buf) - 1
 }
 
-// Reset resets position to the underlying buffez.
+// Reset resets position to the underlying buffer.
 func (z *Input) Reset() {
 	z.start = 0
 	z.pos = 0
