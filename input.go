@@ -127,15 +127,20 @@ func (z *Input) Move(n int) {
 // MoveRune advances the position by the length of the current rune.
 func (z *Input) MoveRune() {
 	c := z.Peek(0)
-	if c < 0xC0 || len(z.buf)-1-z.pos < 2 {
+	if c < 0xC0 {
 		z.pos++
-	} else if c < 0xE0 || len(z.buf)-1-z.pos < 3 {
-		z.pos += 2
-	} else if c < 0xF0 || len(z.buf)-1-z.pos < 4 {
-		z.pos += 3
-	} else {
-		z.pos += 4
+		return
 	}
+	n := 2
+	if c >= 0xF0 {
+		n = 4
+	} else if c >= 0xE0 {
+		n = 3
+	}
+	if rem := len(z.buf) - 1 - z.pos; n > rem {
+		n = rem
+	}
+	z.pos += n
 }
 
 // Pos returns a mark to which can be rewinded.
