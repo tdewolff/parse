@@ -77,17 +77,23 @@ func (z *Input) Peek(pos int) byte {
 
 // PeekRune returns the rune and rune length of the ith byte relative to the end position.
 func (z *Input) PeekRune(pos int) (rune, int) {
-	// from unicode/utf8
-	c := z.Peek(pos)
-	rem := len(z.buf) - (z.pos + pos)
-	if c < 0xC0 || rem < 2 {
-		return rune(c), 1
-	} else if c < 0xE0 || rem < 3 {
-		return rune(c&0x1F)<<6 | rune(z.Peek(pos+1)&0x3F), 2
-	} else if c < 0xF0 || rem < 4 {
-		return rune(c&0x0F)<<12 | rune(z.Peek(pos+1)&0x3F)<<6 | rune(z.Peek(pos+2)&0x3F), 3
+	p := z.pos + pos
+	if uint(p) >= uint(len(z.buf)) {
+		return 0, 1
 	}
-	return rune(c&0x07)<<18 | rune(z.Peek(pos+1)&0x3F)<<12 | rune(z.Peek(pos+2)&0x3F)<<6 | rune(z.Peek(pos+3)&0x3F), 4
+	c := z.buf[p]
+	if c < 0xC0 {
+		return rune(c), 1
+	}
+	b := z.buf[p:]
+	if len(b) < 2 {
+		return rune(c), 1
+	} else if c < 0xE0 || len(b) < 3 {
+		return rune(c&0x1F)<<6 | rune(b[1]&0x3F), 2
+	} else if c < 0xF0 || len(b) < 4 {
+		return rune(c&0x0F)<<12 | rune(b[1]&0x3F)<<6 | rune(b[2]&0x3F), 3
+	}
+	return rune(c&0x07)<<18 | rune(b[1]&0x3F)<<12 | rune(b[2]&0x3F)<<6 | rune(b[3]&0x3F), 4
 }
 
 // Move advances the position.
