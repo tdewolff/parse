@@ -72,6 +72,11 @@ func TestInputBadRune(t *testing.T) {
 	r, n := z.PeekRune(0)
 	test.T(t, n, 1, "length")
 	test.T(t, r, rune(0xF0), "rune")
+
+	z = NewInput(bytes.NewBufferString("ab\xF0")) // truncated rune at pos > 0
+	r, n = z.PeekRune(2)
+	test.T(t, n, 1, "length at pos > 0")
+	test.T(t, r, rune(0xF0), "rune at pos > 0")
 }
 
 func TestInputZeroLen(t *testing.T) {
